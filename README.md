@@ -9,7 +9,7 @@
 A portable, private music library and player that runs directly from one local HTML file.
 Browse your collection, discover forgotten tracks, build playlists and keep your original audio files where they belong.
 
-[**Download a clean ZIP**](https://github.com/nibage/freedom-music-manager/actions/workflows/build.yml) · [Tagged releases](https://github.com/nibage/freedom-music-manager/releases) · [Try the demo](#try-the-demo) · [User guide](#user-guide) · [Technical documentation](#technical-documentation)
+[**Versioned application and demo ZIPs**](https://github.com/nibage/freedom-music-manager/releases) · [Verified build artifacts](https://github.com/nibage/freedom-music-manager/actions/workflows/build.yml) · [Try the demo](#try-the-demo) · [User guide](#user-guide) · [Technical documentation](#technical-documentation)
 
 </div>
 
@@ -217,7 +217,7 @@ Successful builds produce two explicit-allowlist archives and a SHA256 checksum 
 - **freedom-music-manager-*.zip** — clean HTML application, README, license and documentation.
 - **freedom-music-manager-demo-*.zip** — the application plus the generated synthetic library.
 
-Current captures are included in ZIPs when screenshot capture succeeds. No development scripts, Node dependencies or personal media are packaged. A reviewed `v*` tag publishes direct release assets after successful verification. The project is still a release candidate; consult the actual workflow status before using a build.
+Current captures are included in ZIPs when screenshot capture succeeds. No development scripts, Node dependencies or personal media are packaged. A reviewed `v*` tag publishes direct release assets after successful verification. The project is a release candidate. Prefer the verified application or demo ZIP from GitHub Releases; source builds and workflow artifacts are also available.
 
 ## Development
 
