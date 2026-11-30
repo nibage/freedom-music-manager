@@ -67,7 +67,7 @@ jobs:
         with:
           name: freedom-music-manager-zips
           path: dist
-      - name: Publish tested ZIP assets
+      - name: Publish tested application and demo ZIP assets
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
