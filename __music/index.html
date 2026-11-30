@@ -3129,7 +3129,7 @@ function renderQueue(){
     list.append(row);
   }
   // Replacing a focused row must not move keyboard shortcuts outside the dialog.
-  if(el('musicQueueDialog').open&&(focused||!el('musicQueueDialog').contains(document.activeElement))){
+  if(el('musicQueueDialog').open&&document.activeElement&&(focused||!el('musicQueueDialog').contains(document.activeElement))){
     const row=[...list.querySelectorAll('.queue-row')].find(row=>row.queuePath===focusedPath)||list.querySelector('.queue-row');
     (row||el('queueHistoryToggle')).focus({preventScroll:true});
   }
