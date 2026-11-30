@@ -3112,7 +3112,7 @@ function renderQueue(){
   el('queueCount').textContent=history?playerHistory.length+' entries · '+playerHistory.filter(e=>playerEligible(e.path)).length+' playable':n+' entries · '+playerQueue.filter(playerEligible).length+' playable';
   el('queueClear').disabled=!n&&!playerPath&&!selectedPaths.size;el('queueAddResults').disabled=el('queueAppendResults').disabled=!root||!filtered.some(x=>playerEligible(x.path));
   if(history){renderHistory();updatePlaylistButtons();return}
-  const list=el('queueList');list.replaceChildren();
+  const list=el('queueList'),focused=list.contains(document.activeElement),focusedPath=document.activeElement?.closest('.queue-row')?.queuePath;list.replaceChildren();
   const live=new Set(playerQueue);for(const path of queueSelectedPaths)if(!live.has(path))queueSelectedPaths.delete(path);
   if(!live.has(queueSelectionAnchor))queueSelectionAnchor=null;
   queuePage=renderQueuePagination(queuePage,n);updateQueuePlayButton();updateQueueRemoveButton();
@@ -3127,6 +3127,11 @@ function renderQueue(){
       queueButton('↓','Move down',()=>{playerQueue=moveQueueEntry(playerQueue,i,1,playerPath);resetQueueOrder();queueChanged()},current||i===n-1||playerQueue[i+1]===playerPath),
       queueButton('✕','Remove from queue',()=>{playerQueue=playerQueue.filter(p=>p!==path);resetQueueOrder();queueChanged()},current));
     list.append(row);
+  }
+  // Replacing a focused row must not move keyboard shortcuts outside the dialog.
+  if(el('musicQueueDialog').open&&(focused||!el('musicQueueDialog').contains(document.activeElement))){
+    const row=[...list.querySelectorAll('.queue-row')].find(row=>row.queuePath===focusedPath)||list.querySelector('.queue-row');
+    (row||el('queueHistoryToggle')).focus({preventScroll:true});
   }
   updatePlaylistButtons();
 }
