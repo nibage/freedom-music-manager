@@ -5182,7 +5182,7 @@ document.addEventListener('click',e=>{
   }
 },true);
 
-const originalRenderCards=renderCards; renderCards=function(){ originalRenderCards(); updateResultsLine(); attachSelectionActionHandlers(); };
+const originalRenderCards=renderCards; renderCards=function(...args){ originalRenderCards.apply(this,args); updateResultsLine(); attachSelectionActionHandlers(); };
 syncFilterControls();syncBulkAlbums();updateSelectionUI();
 void restoreLayoutPreference();
 if(!window.showDirectoryPicker)setStatus('Requires Chrome / Edge');
