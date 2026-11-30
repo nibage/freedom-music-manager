@@ -3112,7 +3112,7 @@ function renderQueue(){
   el('queueCount').textContent=history?playerHistory.length+' entries · '+playerHistory.filter(e=>playerEligible(e.path)).length+' playable':n+' entries · '+playerQueue.filter(playerEligible).length+' playable';
   el('queueClear').disabled=!n&&!playerPath&&!selectedPaths.size;el('queueAddResults').disabled=el('queueAppendResults').disabled=!root||!filtered.some(x=>playerEligible(x.path));
   if(history){renderHistory();updatePlaylistButtons();return}
-  const list=el('queueList'),focused=list.contains(document.activeElement),focusedPath=document.activeElement?.closest('.queue-row')?.queuePath;list.replaceChildren();
+  const list=el('queueList'),focusedElement=document.activeElement,focused=!!focusedElement&&list.contains(focusedElement),focusedPath=focusedElement?.closest('.queue-row')?.queuePath;list.replaceChildren();
   const live=new Set(playerQueue);for(const path of queueSelectedPaths)if(!live.has(path))queueSelectedPaths.delete(path);
   if(!live.has(queueSelectionAnchor))queueSelectionAnchor=null;
   queuePage=renderQueuePagination(queuePage,n);updateQueuePlayButton();updateQueueRemoveButton();
