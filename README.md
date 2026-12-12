@@ -9,7 +9,7 @@
 A portable, private music library and player that runs directly from one local HTML file.
 Browse your collection, discover forgotten tracks, build playlists and keep your original audio files where they belong.
 
-[**Versioned application and demo ZIPs**](https://github.com/nibage/freedom-music-manager/releases) · [Verified build artifacts](https://github.com/nibage/freedom-music-manager/actions/workflows/build.yml) · [Try the demo](#try-the-demo) · [User guide](#user-guide) · [Technical documentation](#technical-documentation)
+[**Try it online**](https://filedn.eu/lgFzKBFY5goSUgPypbjHYVL/freedom-music-manager-v1.0.0-rc.3/) · [**Versioned application and demo ZIPs**](https://github.com/nibage/freedom-music-manager/releases) · [Verified build artifacts](https://github.com/nibage/freedom-music-manager/actions/workflows/build.yml) · [Try the demo](#try-the-demo) · [User guide](#user-guide) · [Technical documentation](#technical-documentation)
 
 </div>
 
