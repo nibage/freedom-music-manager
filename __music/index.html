@@ -1217,7 +1217,7 @@ dialog:modal .collection-scroll,dialog:modal .dialog-body,dialog:modal .move-lis
       <input id="folderLock" type="checkbox" checked aria-label="Lock selected folder" />
       <span class="folder-lock-icons" aria-hidden="true"><span id="folderLockIcon">🔒</span><span>📁</span></span>
     </label>
-    <select id="kind" aria-label="Audio format"><option value="">All formats</option><option value="mp3">MP3</option><option value="flac">FLAC</option><option value="wav">WAV</option><option value="ogg">OGG</option><option value="m4a">M4A</option><option value="aac">AAC</option><option value="opus">OPUS</option><option value="aiff">AIFF</option><option value="aif">AIF</option><option value="alac">ALAC</option><option value="wma">WMA</option></select>
+    <select id="kind" aria-label="Audio format"><option value="">All formats</option><option value="mp3">MP3</option><option value="flac">FLAC</option><option value="wav">WAV</option><option value="ogg">OGG</option><option value="m4a">M4A</option><option value="aac">AAC</option><option value="opus">OPUS</option><option value="aiff">AIFF</option><option value="aif">AIF</option><option value="alac">ALAC</option><option value="wma">WMA</option><option value="aifc">AIFC</option><option value="oga">OGA</option><option value="m4b">M4B</option><option value="mp2">MP2</option><option value="ape">APE</option><option value="wv">WV</option><option value="mpc">MPC</option><option value="tta">TTA</option><option value="au">AU</option><option value="caf">CAF</option><option value="ac3">AC3</option><option value="eac3">EAC3</option><option value="dts">DTS</option><option value="amr">AMR</option><option value="mka">MKA</option><option value="asf">ASF</option><option value="dsf">DSF</option><option value="dff">DFF</option></select>
     <button class="btn" id="viewBack" type="button" disabled title="Return to the previous filter results" aria-label="Back to previous results">← Back</button>
     <button class="btn layout-toggle" id="layoutToggle" type="button" aria-pressed="false" title="Switch between classic cards and detailed track list. Your choice is saved.">☰ Detailed View</button>
   </div>
@@ -1448,7 +1448,7 @@ dialog:modal .collection-scroll,dialog:modal .dialog-body,dialog:modal .move-lis
 'use strict';
 // Media gallery v7.0: portable collections, themes, demo support, and touch/mouse selection.
 const el = id => document.getElementById(id);
-const AUDIO_EXT = /\.(mp3|flac|wav|ogg|m4a|aac|opus|aiff|aif|alac|wma)$/i;
+const AUDIO_EXT = /\.(mp3|flac|wav|ogg|m4a|aac|opus|aiff|aif|alac|wma|aifc|oga|m4b|mp2|ape|wv|mpc|tta|au|caf|ac3|eac3|dts|amr|mka|asf|dsf|dff)$/i;
 function audioFormat(path){return (path.split('.').at(-1)||'').toLowerCase()}
 const DEFAULT_COVER='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#252c38"/><circle cx="150" cy="150" r="115" fill="#151b25" stroke="#4a5568" stroke-width="2"/><circle cx="150" cy="150" r="84" fill="none" stroke="#364152" stroke-width="2"/><circle cx="150" cy="150" r="37" fill="#ba783d"/><circle cx="150" cy="150" r="8" fill="#151b25"/><path d="M105 70 A95 95 0 0 1 232 116" stroke="#66768b" fill="none" stroke-width="3"/></svg>');
 const META_FOLDER = '__music';
@@ -2541,7 +2541,7 @@ function remapMusicPaths(paths,moves){return [...new Set(paths.map(p=>moves.get(
 
 /* END MUSIC PLAYER LOGIC */
 let playerPath=null,playerQueue=[],playerURL=null,playerRequest=0,playerLoading=false,playerWantsPlay=false,playerSeekActive=false;
-let playerWmaJob=null,wmaBundlePromise=null;
+let playerDecoderJob=null,playerNativeProbe=null,playerDecoding=false,audioBundlePromise=null,legacyWmaBundlePromise=null;
 let lastPlayerVolume=.75,playerPreviewPath=null,playerSelectionKey=null,playerOncePaths=null,selectionPlayPrompt=false;
 let playerRepeat='off',playerShuffle=false,playerOriginalOrder=[],playerHistory=[],musicCollectionsWritable=false,musicHistoryRequest=-1,queuePage=0,historyPage=0,queuePanel='queue',historySelectedEntries=new Set(),historySelectionAnchor=null,historyPlaybackSelection=null,queueSelectedPaths=new Set(),queueSelectionAnchor=null,queueCollectionMode='albums';
 const playerAudio=el('bigVideo');
@@ -2572,7 +2572,7 @@ function updatePlayerControls(){
   el('playerPlay').disabled=!pending&&!preview&&!active&&!playerQueue.some(playerEligible)&&!filtered.some(x=>playerEligible(x.path));
   el('playerStop').disabled=!active;el('playerCoverButton').disabled=!displayedPlayerPath();
   const now=el('playerNowPlaying');
-  now.textContent=playerLoading&&playerPath&&audioFormat(playerPath)==='wma'?'Preparing WMA locally…':preview?(shown?(playing?'Playing: ':'Current: ')+musicTitle(shown):'Ready to play'):playerOncePaths?'Play once · original queue preserved':'';
+  now.textContent=playerLoading&&playerDecoding&&playerPath?'Decoding '+audioFormat(playerPath).toUpperCase()+' locally…':preview?(shown?(playing?'Playing: ':'Current: ')+musicTitle(shown):'Ready to play'):playerOncePaths?'Play once · original queue preserved':'';
   now.title=now.textContent;
   el('playerPrev').disabled=!active||(!nextPlayerPath(-1)&&playerAudio.currentTime<3);
   el('playerNext').disabled=!active||!nextPlayerPath(1);
@@ -2599,39 +2599,92 @@ function updatePlayerTime(){
   el('viewerPlayerElapsed').textContent=el('playerElapsed').textContent;el('viewerPlayerDuration').textContent=el('playerDuration').textContent;
   el('viewerPlayerPrev').disabled=!playerPath||(!nextPlayerPath(-1)&&t<3);
 }
-function loadWmaBundle(){
-  if(globalThis.musicWmaDecoderBundle)return Promise.resolve(globalThis.musicWmaDecoderBundle);
-  if(!wmaBundlePromise)wmaBundlePromise=new Promise((resolve,reject)=>{
+function loadDecoderScript(filename,globalName){
+  if(globalThis[globalName])return Promise.resolve(globalThis[globalName]);
+  return new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    const fail=()=>{script.remove();const error=Error('WMA decoder is unavailable. Install __music/decoders/wma-decoder.js from the application ZIP.');error.name='WmaDecoderUnavailableError';reject(error)};
-    script.src=new URL('decoders/wma-decoder.js',document.baseURI).href;
-    script.onload=()=>{if(!globalThis.musicWmaDecoderBundle){fail();return}script.remove();resolve(globalThis.musicWmaDecoderBundle)};
+    const fail=()=>{
+      script.remove();
+      const error=Error('Optional audio decoder is unavailable. Install __music/decoders/audio-decoder.js from the application ZIP.');
+      error.name='AudioDecoderUnavailableError';reject(error);
+    };
+    script.src=new URL('decoders/'+filename,document.baseURI).href;
+    script.onload=()=>{if(!globalThis[globalName]){fail();return}script.remove();resolve(globalThis[globalName])};
     script.onerror=fail;document.head.append(script);
-  }).catch(error=>{wmaBundlePromise=null;throw error});
-  return wmaBundlePromise;
+  });
 }
-async function decodeWmaFile(file,request){
-  const bundle=await loadWmaBundle();
+function loadAudioBundle(){
+  if(!audioBundlePromise)audioBundlePromise=loadDecoderScript('audio-decoder.js','musicAudioDecoderBundle').catch(error=>{audioBundlePromise=null;throw error});
+  return audioBundlePromise;
+}
+function loadLegacyWmaBundle(){
+  if(!legacyWmaBundlePromise)legacyWmaBundlePromise=loadDecoderScript('wma-decoder.js','musicWmaDecoderBundle').catch(error=>{legacyWmaBundlePromise=null;throw error});
+  return legacyWmaBundlePromise;
+}
+async function decoderForFormat(format,attempt){
+  // One failed load per queue traversal. A later manual playback can retry,
+  // for example after the user copies the optional file into place.
+  if(!attempt.sharedError){
+    try{return await loadAudioBundle()}catch(error){attempt.sharedError=error}
+  }
+  // Existing installations can keep using the old WMA-only companion.
+  if(format==='wma'&&!attempt.legacyError){
+    try{return await loadLegacyWmaBundle()}catch(error){attempt.legacyError=error}
+  }
+  throw attempt.sharedError;
+}
+async function decodeAudioFile(file,request,format=audioFormat(file.name),attempt={}){
+  const bundle=await decoderForFormat(format,attempt);
   if(request!==playerRequest)throw new DOMException('Playback changed','AbortError');
   return new Promise((resolve,reject)=>{
-    const {worker,wasm}=bundle.createWorker();
+    let worker,wasm;
+    try{({worker,wasm}=bundle.createWorker())}catch(error){
+      const failure=Error('The audio decoder could not start: '+error.message);failure.name='AudioDecodeError';reject(failure);return;
+    }
     let settled=false;
     const finish=(error,wav)=>{
       if(settled)return;settled=true;worker.terminate();
-      if(playerWmaJob===job)playerWmaJob=null;
-      if(error)reject(error);else resolve(new Blob([wav],{type:'audio/wav'}));
+      if(playerDecoderJob===job)playerDecoderJob=null;
+      if(error){if(error.name==='AbortError')reject(error);else{const failure=Error(error.message||String(error));failure.name='AudioDecodeError';reject(failure)}}
+      else resolve(new Blob([wav],{type:'audio/wav'}));
     };
     const job={cancel:()=>finish(new DOMException('Playback changed','AbortError'))};
-    playerWmaJob=job;
+    playerDecoderJob=job;
     worker.onmessage=({data})=>data.error?finish(Error(data.error)):finish(null,data.wav);
-    worker.onerror=()=>finish(Error('WMA decoder could not run in this browser.'));
-    worker.onmessageerror=()=>finish(Error('WMA decoder could not return audio.'));
-    try{worker.postMessage({file,wasm})}catch(error){finish(error)}
+    worker.onerror=()=>finish(Error('The audio decoder could not run in this browser.'));
+    worker.onmessageerror=()=>finish(Error('The audio decoder could not return audio.'));
+    try{worker.postMessage({file,wasm,format})}catch(error){finish(error)}
+  });
+}
+// Probe the real file, not just its extension or canPlayType(): containers
+// such as WAV, M4A and Ogg can contain codecs the browser cannot decode.
+function attachPlaybackSource(file,request){
+  return new Promise((resolve,reject)=>{
+    let settled=false,timer;
+    const finish=error=>{
+      if(settled)return;settled=true;clearTimeout(timer);
+      playerAudio.removeEventListener('loadeddata',ready);playerAudio.removeEventListener('error',failed);
+      if(playerNativeProbe===job)playerNativeProbe=null;
+      if(error)reject(error);else resolve();
+    };
+    const ready=()=>{if(request===playerRequest&&playerAudio.readyState>=2)finish()};
+    const failed=()=>{if(request===playerRequest&&playerAudio.error)finish(Error('The browser cannot decode this audio stream.'))};
+    const job={cancel:()=>finish(new DOMException('Playback changed','AbortError'))};
+    playerNativeProbe=job;
+    playerAudio.addEventListener('loadeddata',ready);playerAudio.addEventListener('error',failed);
+    timer=setTimeout(()=>finish(Error('The browser did not load the audio stream in time.')),20000);
+    try{
+      playerURL=URL.createObjectURL(file);playerAudio.preload='auto';
+      playerAudio.src=playerURL;playerAudio.load();
+      ready();
+    }catch(error){finish(error)}
   });
 }
 function releasePlayerSource(){
-  if(playerWmaJob)playerWmaJob.cancel();
-  playerAudio.pause();playerAudio.removeAttribute('src');playerAudio.load();
+  if(playerNativeProbe)playerNativeProbe.cancel();
+  if(playerDecoderJob)playerDecoderJob.cancel();
+  playerDecoding=false;
+  playerAudio.pause();playerAudio.removeAttribute('src');playerAudio.preload='metadata';playerAudio.load();
   if(playerURL)URL.revokeObjectURL(playerURL);playerURL=null;
 }
 function stopMusic(clear=true){
@@ -2657,7 +2710,7 @@ function dismissTrackPreview(){
   if(!playerPreviewPath)return;
   playerPreviewPath=null;updatePlayerTrack();
 }
-async function startTrack(path,newQueue=true,keepPreview=false,direction=1){
+async function startTrack(path,newQueue=true,keepPreview=false,direction=1,attempt={failed:new Set()}){
   if(!playerEligible(path)||deletingMedia||librarySwitching)return;
   if(newQueue){playerSelectionKey=null;playerOncePaths=null;historyPlaybackSelection=null;}
   if(!keepPreview||playerPreviewPath===path)playerPreviewPath=null;
@@ -2679,30 +2732,39 @@ async function startTrack(path,newQueue=true,keepPreview=false,direction=1){
     const file=await itemFile(item);
     if(req!==playerRequest||root!==activeRoot)return;
     if(!playerEligible(path)){stopMusic(false);playerPath=null;queueChanged();updatePlayerTrack();return}
-    // WMA/ASF is not natively decodable in most Chromium builds.
-    // Use the local companion only for WMA; leave other formats on the native path.
-    let playbackFile=file;
-    if(audioFormat(path)==='wma'&&playerAudio.canPlayType('audio/x-ms-wma')!=='probably'){
-      playbackFile=await decodeWmaFile(file,req);
+    // First use native playback. Only load the optional decoder when the
+    // browser cannot decode the actual file; ordinary playback stays lean.
+    try{
+      await attachPlaybackSource(file,req);
+    }catch(error){
+      if(req!==playerRequest||root!==activeRoot)return;
+      releasePlayerSource();
+      playerDecoding=true;updatePlayerControls();
+      const playbackFile=await decodeAudioFile(file,req,audioFormat(path),attempt);
       if(req!==playerRequest||root!==activeRoot)return;
       if(!playerEligible(path)){stopMusic(false);playerPath=null;queueChanged();updatePlayerTrack();return}
+      try{await attachPlaybackSource(playbackFile,req)}catch(error){
+        if(req!==playerRequest||root!==activeRoot)return;
+        const failure=Error(error.message);failure.name='AudioDecodeError';throw failure;
+      }
     }
-    playerURL=URL.createObjectURL(playbackFile);
-    playerAudio.src=playerURL;playerAudio.load();playerLoading=false;
+    if(req!==playerRequest||root!==activeRoot)return;
+    if(!playerEligible(path)){stopMusic(false);playerPath=null;queueChanged();updatePlayerTrack();return}
+    playerDecoding=false;playerLoading=false;playerAudio.preload='metadata';
     void loadTrackMetadata(item,file);
     if(playerWantsPlay)await resumePlayer();
   }catch(e){
     if(req===playerRequest){
-      const canSkip=e.name==='WmaDecoderUnavailableError'&&playerWantsPlay;
-      playerLoading=false;playerWantsPlay=false;
+      const canSkip=(e.name==='AudioDecoderUnavailableError'||e.name==='AudioDecodeError')&&playerWantsPlay;
+      playerLoading=false;playerWantsPlay=false;releasePlayerSource();
       toast('Could not open track: '+e.message);
-      // A missing optional decoder must not interrupt playback of the other
-      // formats in a mixed queue. Exclude every WMA for this scan (even on
-      // repeat-all), but never remove these paths from the original queue.
+      // Try each failed entry at most once per traversal, including repeat-all.
+      // Other tracks may still play natively even if the decoder is absent.
       if(canSkip){
+        attempt.failed.add(path);
         const next=nextQueueTrack(playerOncePaths||playerQueue,path,direction,
-          p=>playerEligible(p)&&audioFormat(p)!=='wma',playerOncePaths?'off':playerRepeat);
-        if(next){void startTrack(next,false,keepPreview,direction);return}
+          p=>playerEligible(p)&&!attempt.failed.has(p),playerOncePaths?'off':playerRepeat);
+        if(next){void startTrack(next,false,keepPreview,direction,attempt);return}
         if(playerOncePaths)stopMusic(false);
       }
     }
@@ -2823,7 +2885,7 @@ function initMusicPlayer(){
   playerAudio.addEventListener('loadedmetadata',()=>{const item=byPath.get(playerPath),n=playerAudio.duration;if(item&&Number.isFinite(n)&&n>0){item.music={...item.music,duration:n};rememberPlaybackDuration(item,n);refreshMusicCaption(item);scheduleMusicFilterRefresh()}});
   playerAudio.addEventListener('playing',recordListening);
   playerAudio.addEventListener('ended',finishMusicTrack);
-  playerAudio.addEventListener('error',()=>{if(playerPath&&playerURL)toast('This browser cannot play this audio format or codec. The original file is unchanged.')});
+  playerAudio.addEventListener('error',()=>{if(playerPath&&playerURL&&!playerLoading)toast('This browser cannot play this audio format or codec. The original file is unchanged.')});
   const bar=el('musicPlayer'),measure=()=>document.documentElement.style.setProperty('--music-player-height',bar.getBoundingClientRect().height+'px');
   measure();if(window.ResizeObserver)new ResizeObserver(measure).observe(bar);else window.addEventListener('resize',measure);
   updatePlayerTrack();updatePlayerTime();

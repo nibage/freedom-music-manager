@@ -6,7 +6,7 @@
 
 **Your music. Your folders. Your freedom.**
 
-A portable, private music library and player that runs directly from a local HTML file, with an optional offline WMA decoder.
+A portable, private music library and player that runs directly from a local HTML file, with an optional offline audio decoder.
 Browse your collection, discover forgotten tracks, build playlists and keep your original audio files where they belong.
 
 [**Try it online**](https://filedn.eu/lgFzKBFY5goSUgPypbjHYVL/freedom-music-manager-v1.0.0-rc.3/) · [**Versioned application and demo ZIPs**](https://github.com/nibage/freedom-music-manager/releases) · [Verified build artifacts](https://github.com/nibage/freedom-music-manager/actions/workflows/build.yml) · [Try the demo](#try-the-demo) · [User guide](#user-guide) · [Technical documentation](#technical-documentation)
@@ -72,8 +72,8 @@ Music/
 └── __music/
     ├── index.html
     └── decoders/             # optional playback extensions
-        ├── wma-decoder.js
-        └── WMA-DECODER.md
+        ├── audio-decoder.js
+        └── AUDIO-DECODER.md
 ```
 
 Open `Music/__music/index.html` in **Google Chrome or Microsoft Edge**. Choose **Open library** and select `Music`, not `__music`. Grant read/write permission. The initial scan creates local metadata in `__music/data/`; subsequent visits can reuse the saved index and cached metadata.
@@ -82,7 +82,7 @@ Open `Music/__music/index.html` in **Google Chrome or Microsoft Edge**. Choose *
 
 Each remembered library has its own saved view: folder, search, format, collections/tags, Favorites/Trash, OFF/OR/AND, folder lock, metadata filters, sort and sidebar search/mode. Scroll position, transient track selection and live playback are not restored.
 
-**Updating:** back up `__music/data/` and replace `__music/index.html` and, for optional WMA playback, copy the `__music/decoders/` folder from the ZIP. A standalone `index.html` still works normally for native formats without any decoder files. Keep your audio and metadata. No runtime Node.js, Python or FFmpeg installation is required to use the HTML app.
+**Updating:** back up `__music/data/` and replace `__music/index.html` and, for optional playback of formats the browser cannot decode, copy the `__music/decoders/` folder from the ZIP. A standalone `index.html` still works normally for native formats without any decoder files. The old `wma-decoder.js` still works for WMA if the new companion is absent; remove the old file once the shared decoder is installed to avoid storing both. Use **Rebuild index** once after upgrading to discover newly recognized extensions. Keep your audio and metadata. No runtime Node.js, Python or FFmpeg installation is required to use the HTML app.
 
 **Browser support:** desktop Chromium browsers with the File System Access API are recommended; Firefox does not provide the required persistent writable-folder access. Codec support depends on the browser and operating system.
 
@@ -185,7 +185,19 @@ Collections preserve membership order; newly added tracks append. Tags do not st
 
 ## Formats and metadata
 
-MP3, FLAC, WAV, Ogg Vorbis/Opus and M4A/ALAC containers have built-in metadata readers. AAC, AIFF/AIF, WMA and raw ALAC extensions are indexed but tag parsing is not implemented for every variant. Filename recognition does not guarantee playback: most formats use native browser decoding. Unprotected WMA files can also be decoded locally to temporary WAV audio in a WebAssembly worker using the optional `__music/decoders/wma-decoder.js` companion included in the application/demo ZIPs. Without the companion, native formats still work; WMA tracks remain indexed and the player reports the missing decoder, skipping unavailable WMA entries to the next compatible track in a mixed queue without removing anything from the queue. No files are uploaded or rewritten. Initial decoding may take a few seconds and use additional memory; DRM-protected, damaged or unusual files may still fail. WMA tag parsing is unchanged. For a Git clone, build the companion once using the Development commands below. Unusual tags, damaged files and CBR MP3 without duration headers may have incomplete metadata.
+The player always probes the actual file for native browser playback first, instead of assuming that an extension guarantees a codec is supported. If the browser rejects the audio stream, the optional shared `__music/decoders/audio-decoder.js` uses FFmpeg WebAssembly to decode it locally into a temporary PCM WAV. A single decoder (approximately 41 MiB) covers all fallback formats; no separate codec downloads, uploads or modifications to the original files are needed.
+
+Recognized audio extensions:
+
+| Family | Extensions |
+| --- | --- |
+| Common audio | MP3, MP2, WAV, FLAC, AAC, M4A, M4B, OGG, OGA, OPUS |
+| Lossless and legacy | WMA, ASF, AIFF, AIF, AIFC, ALAC, APE, WV (WavPack), MPC (Musepack), TTA, AU, CAF |
+| Other audio streams | AC3, EAC3, DTS, AMR, MKA, DSF, DFF |
+
+Support varies by actual codec, container and file integrity. Native playback works without the decoder folder; when fallback is unavailable or fails, a notification appears and the player continues to the next playable entry in a mixed queue without removing files or modifying queue membership. Repeat-all never loops indefinitely through a queue of failed tracks.
+
+MP3, FLAC, WAV, Ogg Vorbis/Opus and M4A/ALAC containers have built-in metadata readers; the extra extensions are indexed and playable where supported, but their embedded tags and artwork are not guaranteed to be parsed. The fallback handles playback, not metadata extraction. DRM-protected, damaged, unusual and very large files may still fail. Decoding can take a few seconds and use additional browser memory. The generated decoder converts to 16-bit PCM for playback; DSD is converted to 88.2 kHz PCM. It never writes a converted copy to disk.
 
 ## Files and portable storage
 
@@ -193,8 +205,8 @@ MP3, FLAC, WAV, Ogg Vorbis/Opus and M4A/ALAC containers have built-in metadata r
 __music/
 ├── index.html
 ├── decoders/                  # optional playback extensions
-│   ├── wma-decoder.js
-│   └── WMA-DECODER.md
+│   ├── audio-decoder.js
+│   └── AUDIO-DECODER.md
 └── data/
     ├── files.txt              # relative-path inventory
     ├── collections/          # ordered paths, one file per collection
@@ -221,10 +233,12 @@ Original media remains in its directories. Library metadata and derived caches a
 
 Successful builds produce two explicit-allowlist archives and a SHA256 checksum manifest:
 
-- **freedom-music-manager-*.zip** — clean HTML application, README, license and documentation.
+- **freedom-music-manager-*.zip** — clean HTML application, optional shared audio decoder, README, license and documentation.
 - **freedom-music-manager-demo-*.zip** — the application plus the generated synthetic library.
 
-Current captures are included in ZIPs when screenshot capture succeeds. No development scripts, Node dependencies or personal media are packaged. A reviewed `v*` tag publishes direct release assets after successful verification. The project is a release candidate. Prefer the verified application or demo ZIP from GitHub Releases; source builds and workflow artifacts are also available.
+A separate **freedom-music-manager-audio-decoder** Actions artifact contains just the generated decoder, attribution and build source. Download it from a successful build and extract it into the repository root; the decoder will be placed in `__music/decoders/`. Generated decoder binaries are intentionally not tracked in Git, so `git pull` alone does not install them. To generate from a Git clone, run `npm install --no-save --no-package-lock @ffmpeg/core@0.12.10` followed by `node scripts/build_audio_decoder.mjs`.
+
+Current captures are included in ZIPs when screenshot capture succeeds. No Node dependencies or personal media are packaged. A reviewed `v*` tag publishes direct release assets after successful verification. The project is a release candidate. Prefer the verified application or demo ZIP from GitHub Releases; source builds and workflow artifacts are also available.
 
 ## Development
 
@@ -232,9 +246,9 @@ Current captures are included in ZIPs when screenshot capture succeeds. No devel
 python3 scripts/generate_music_demo.py demo-music
 node --test tests/music-*.test.mjs tests/unified-music-collections.test.mjs
 npm install --no-save --no-package-lock playwright@1.56.1 @ffmpeg/core@0.12.10
-node scripts/build_wma_decoder.mjs
+node scripts/build_audio_decoder.mjs
 npx playwright install chromium
-node scripts/test-wma-playback.mjs
+node scripts/test-audio-decoders.mjs
 node scripts/capture-screenshots.mjs
 # Capture documentation screenshots without running the long integration scenario:
 node scripts/capture-screenshots.mjs --readme-only
