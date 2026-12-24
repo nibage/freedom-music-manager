@@ -8,6 +8,7 @@ const display=slice('function displayedPlayerPath(){','function updatePlayerCont
 const stage=slice('function prepareTrack(path){','async function startTrack(');
 const toggle=slice('function selectedPlaybackPaths(){','function stepMusic(');
 const click=slice('function activateCard(path,event){','// Desktop marquee selection');
+const appendLogic=slice('function appendQueueMembership(paths){','function selectedQueueAction(){');
 const queueLogic=slice('function queueInsert(queue,paths,current,next,eligible){','function shuffleUpcoming(');
 function harness({playing='a',queue=['a','b'],choice=true}={}){
   const nodes=Object.fromEntries(['playerTitle','playerArtist','playerCover','viewBack'].map(id=>[id,{textContent:'',dataset:{},src:''}]));
@@ -17,8 +18,8 @@ function harness({playing='a',queue=['a','b'],choice=true}={}){
   const api=new Function('env',
     'const {nodes,filtered,events,el,byPath,musicTitle,queueThumb,updatePlayerControls,syncViewBack,DEFAULT_COVER}=env;'+
     "let playerPath=env.playing,playerPreviewPath=null,playerSelectionKey=null,playerOncePaths=null,historyPlaybackSelection=null,selectionPlayPrompt=false,root={},playerRepeat='all',currentPath='c',playerQueue=env.queue.slice(),playerURL=playerPath?'blob:old':null,playerRequest=7,playerLoading=false,playerWantsPlay=false,deletingMedia=false,librarySwitching=false,suppressCardClick=false,selectedPaths=new Set(),selectionAnchor=null,visibleCount=80;"+
-    "const playerAudio={paused:!playerPath,ended:false,currentTime:12,pause(){events.push('pause')}};const playerEligible=p=>byPath.has(p);const sameMusicOrder=(a,b)=>JSON.stringify(a)===JSON.stringify(b);const galleryCollectionDialog=async()=>{events.push('prompt');return env.choice};function queueNotice(){}function stopMusic(){playerOncePaths=null;playerPath=null;events.push('stop')}function nextPlayerPath(){const q=playerOncePaths||playerQueue;return q[q.indexOf(playerPath)+1]||null}function resetQueueOrder(){events.push('reset-order')}function setPlayerQueue(paths){playerQueue=paths.slice();playerOncePaths=null;playerSelectionKey=null;resetQueueOrder()}function startTrack(path,newQueue){playerPath=path;events.push(['start',path,newQueue]);}function resumePlayer(){events.push('resume')}function updateSelectionUI(){if(playerPreviewPath&&!selectedPaths.has(playerPreviewPath))dismissTrackPreview()}function clearSelection(){selectedPaths.clear();selectionAnchor=null;dismissTrackPreview();updateSelectionUI()}"+
-    display+stage+toggle+click+queueLogic+
+    "const playerAudio={paused:!playerPath,ended:false,currentTime:12,pause(){events.push('pause')}};const playerEligible=p=>byPath.has(p);const sameMusicOrder=(a,b)=>JSON.stringify(a)===JSON.stringify(b);const galleryCollectionDialog=async()=>{events.push('prompt');return env.choice};function queueNotice(){}function queueChanged(){}function stopMusic(){playerOncePaths=null;playerPath=null;events.push('stop')}function nextPlayerPath(){const q=playerOncePaths||playerQueue;return q[q.indexOf(playerPath)+1]||null}function resetQueueOrder(){events.push('reset-order')}function setPlayerQueue(paths){playerQueue=paths.slice();playerOncePaths=null;playerSelectionKey=null;resetQueueOrder()}function startTrack(path,newQueue){playerPath=path;events.push(['start',path,newQueue]);}function resumePlayer(){events.push('resume')}function updateSelectionUI(){if(playerPreviewPath&&!selectedPaths.has(playerPreviewPath))dismissTrackPreview()}function clearSelection(){selectedPaths.clear();selectionAnchor=null;dismissTrackPreview();updateSelectionUI()}"+
+    display+stage+toggle+click+queueLogic+appendLogic+
     ";return {prepareTrack,dismissTrackPreview,toggleMusic,toggleViewerPlayback,finishMusicTrack,click:(path,mod={})=>activateCard(path,{preventDefault(){},stopPropagation(){},...mod}),state:()=>({path:playerPath,preview:playerPreviewPath,shown:displayedPlayerPath(),queue:playerQueue.slice(),once:playerOncePaths?.slice()||null,repeat:playerRepeat,url:playerURL,request:playerRequest,time:playerAudio.currentTime,paused:playerAudio.paused,selection:[...selectedPaths],title:el('playerTitle').textContent})};"
   )(env);
   return {api,events};
@@ -93,4 +94,23 @@ test('cancel leaves queue and running audio unchanged',async()=>{
 test('identical queue does not prompt',async()=>{
   const {api,events}=harness({queue:['b']});api.click('b');await api.toggleMusic();
   assert.deepEqual(events,['reset-order',['start','b',false]]);
+});
+
+test('Append to queue from either player preserves playback and repeat, deduplicating in results order',async()=>{
+  for(const method of ['toggleMusic','toggleViewerPlayback']){
+    const {api,events}=harness({choice:'extra'});
+    const before=api.state();api.click('c');api.click('b',{ctrlKey:true});
+    await api[method]();
+    const after=api.state();
+    assert.deepEqual(after.queue,['a','b','c']);
+    for(const key of ['path','url','request','time','paused','repeat','once'])assert.deepEqual(after[key],before[key]);
+    assert.deepEqual(after.selection,[]);assert.equal(after.preview,null);
+    assert.deepEqual(events,['prompt','reset-order']);
+  }
+});
+test('Append with a single selected track never replaces or starts it',async()=>{
+  const {api,events}=harness({choice:'extra'});
+  api.click('c');await api.toggleMusic();
+  assert.deepEqual(api.state().queue,['a','b','c']);assert.equal(api.state().path,'a');
+  assert.deepEqual(events,['prompt','reset-order']);
 });
