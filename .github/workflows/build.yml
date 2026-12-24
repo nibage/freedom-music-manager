@@ -28,8 +28,12 @@ jobs:
         run: node --test tests/music-*.test.mjs tests/unified-music-collections.test.mjs
       - name: Install Chromium integration tooling
         run: |
-          npm install --no-save --no-package-lock playwright@1.56.1
+          npm install --no-save --no-package-lock playwright@1.56.1 @ffmpeg/core@0.12.10
           npx playwright install --with-deps chromium
+      - name: Build and verify the offline WMA decoder
+        run: |
+          node scripts/build_wma_decoder.mjs
+          node scripts/test-wma-playback.mjs
       - name: Test audio playback, metadata, collection persistence and layout
         run: |
           node scripts/capture-screenshots.mjs

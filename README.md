@@ -6,7 +6,7 @@
 
 **Your music. Your folders. Your freedom.**
 
-A portable, private music library and player that runs directly from one local HTML file.
+A portable, private music library and player that runs directly from a local HTML file, with an optional offline WMA decoder.
 Browse your collection, discover forgotten tracks, build playlists and keep your original audio files where they belong.
 
 [**Try it online**](https://filedn.eu/lgFzKBFY5goSUgPypbjHYVL/freedom-music-manager-v1.0.0-rc.3/) · [**Versioned application and demo ZIPs**](https://github.com/nibage/freedom-music-manager/releases) · [Verified build artifacts](https://github.com/nibage/freedom-music-manager/actions/workflows/build.yml) · [Try the demo](#try-the-demo) · [User guide](#user-guide) · [Technical documentation](#technical-documentation)
@@ -70,7 +70,8 @@ Music/
 │       ├── 01 - Track.flac
 │       └── cover.png
 └── __music/
-    └── index.html
+    ├── index.html
+    └── wma-decoder.js       # optional WMA playback companion
 ```
 
 Open `Music/__music/index.html` in **Google Chrome or Microsoft Edge**. Choose **Open library** and select `Music`, not `__music`. Grant read/write permission. The initial scan creates local metadata in `__music/data/`; subsequent visits can reuse the saved index and cached metadata.
@@ -79,7 +80,7 @@ Open `Music/__music/index.html` in **Google Chrome or Microsoft Edge**. Choose *
 
 Each remembered library has its own saved view: folder, search, format, collections/tags, Favorites/Trash, OFF/OR/AND, folder lock, metadata filters, sort and sidebar search/mode. Scroll position, transient track selection and live playback are not restored.
 
-**Updating:** back up `__music/data/` and replace only `__music/index.html`. Keep your audio and metadata. No runtime Node.js, Python or FFmpeg installation is required to use the HTML app.
+**Updating:** back up `__music/data/` and replace `__music/index.html` and copy `__music/wma-decoder.js` and `__music/WMA-DECODER.md` from the ZIP into the same folder. Keep your audio and metadata. No runtime Node.js, Python or FFmpeg installation is required to use the HTML app.
 
 **Browser support:** desktop Chromium browsers with the File System Access API are recommended; Firefox does not provide the required persistent writable-folder access. Codec support depends on the browser and operating system.
 
@@ -122,13 +123,14 @@ Click a track title to select it without interrupting existing playback. Click t
 | Ctrl/Cmd-click | Add/remove a track from selection. |
 | Shift-click | Select a range. |
 | Play | Start the selected tracks in current results order. With no selection in preview, play the open track. |
+| Append to queue | Add selected tracks to the end of the existing queue without restarting or pausing playback. Already queued tracks are not duplicated. |
 | Play once | If another queue exists, play the new selection as a finite sequence without replacing the original queue. |
 | Replace queue | Replace the old queue with selected tracks; repeat resets to Off. |
 | Queue hover + / − | Add missing selected tracks or remove selected queued tracks without stopping current audio. |
 | Play next | Insert selected playable tracks after the current track. |
 | Back / Escape | Dismiss selection and return to the actual playing track. |
 
-The Play once / Replace queue dialog appears when a different nonempty queue exists. Close it or press Escape to cancel. Once the finite selection finishes, playback stops; Play once preserves the original queue. Missing files and Trash are not playable.
+The Append to queue / Replace queue / Play once dialog appears when a different nonempty queue exists. Close it or press Escape to cancel. Appending keeps repeat and clears the selection; like other manual queue edits, it switches shuffle off without reordering existing entries. If a Play once sequence is already active, appending updates the original queue without changing the finite sequence. Once that sequence finishes, playback stops; Play once preserves the original queue. Missing files and Trash are not playable.
 
 The transport supports previous/next, play/pause, stop, shuffle, repeat off/one/all, seeking, mute and volume. Explicit queue edits are deduplicated.
 
@@ -181,13 +183,14 @@ Collections preserve membership order; newly added tracks append. Tags do not st
 
 ## Formats and metadata
 
-MP3, FLAC, WAV, Ogg Vorbis/Opus and M4A/ALAC containers have built-in metadata readers. AAC, AIFF/AIF, WMA and raw ALAC extensions are indexed but tag parsing is not implemented for every variant. Filename recognition does not guarantee playback: native browser codec support determines decoding. Unusual tags, damaged files and CBR MP3 without duration headers may have incomplete metadata.
+MP3, FLAC, WAV, Ogg Vorbis/Opus and M4A/ALAC containers have built-in metadata readers. AAC, AIFF/AIF, WMA and raw ALAC extensions are indexed but tag parsing is not implemented for every variant. Filename recognition does not guarantee playback: most formats use native browser decoding. Unprotected WMA files can also be decoded locally to temporary WAV audio in a WebAssembly worker using the optional `wma-decoder.js` companion included in the application/demo ZIPs. No files are uploaded or rewritten. Initial decoding may take a few seconds and use additional memory; DRM-protected, damaged or unusual files may still fail. WMA tag parsing is unchanged. For a Git clone, build the companion once using the Development commands below. Unusual tags, damaged files and CBR MP3 without duration headers may have incomplete metadata.
 
 ## Files and portable storage
 
 ```text
 __music/
 ├── index.html
+├── wma-decoder.js             # optional generated companion
 └── data/
     ├── files.txt              # relative-path inventory
     ├── collections/          # ordered paths, one file per collection
@@ -224,8 +227,10 @@ Current captures are included in ZIPs when screenshot capture succeeds. No devel
 ```sh
 python3 scripts/generate_music_demo.py demo-music
 node --test tests/music-*.test.mjs tests/unified-music-collections.test.mjs
-npm install --no-save --no-package-lock playwright@1.56.1
+npm install --no-save --no-package-lock playwright@1.56.1 @ffmpeg/core@0.12.10
+node scripts/build_wma_decoder.mjs
 npx playwright install chromium
+node scripts/test-wma-playback.mjs
 node scripts/capture-screenshots.mjs
 # Capture documentation screenshots without running the long integration scenario:
 node scripts/capture-screenshots.mjs --readme-only

@@ -6,6 +6,7 @@
 !__music/
 __music/*
 !__music/index.html
+!__music/WMA-DECODER.md
 !docs/
 !docs/REFERENCE.md
 !docs/screenshots/
