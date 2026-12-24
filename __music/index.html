@@ -285,6 +285,11 @@ body.has-selection .tag-chip:hover .chip-action-label{border:1px solid var(--ok)
 .gallery-action-dialog{z-index:1001}
 .gallery-action-dialog .close{float:right;color:var(--text)}
 .gallery-action-dialog input{width:100%;min-height:38px}
+#collectionDialog{width:min(470px,94vw)}
+#collectionDialog.has-extra-action{width:min(560px,94vw)}
+#collectionDialog.has-extra-action .dialog-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#collectionDialog.has-extra-action .dialog-actions .btn{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+
 @media(max-width:840px){
   #viewer .viewer{height:92dvh;max-height:92dvh;overflow-y:auto}
   #viewer .details{max-height:none;height:auto;min-height:480px;overflow:visible}
@@ -1425,7 +1430,7 @@ dialog:modal .collection-scroll,dialog:modal .dialog-body,dialog:modal .move-lis
     </div>
   </section>
 </dialog>
-<dialog id="collectionDialog" aria-labelledby="collectionDialogTitle" aria-describedby="collectionDialogMessage" class="gallery-action-dialog" style="width:min(470px,94vw)">
+<dialog id="collectionDialog" aria-labelledby="collectionDialogTitle" aria-describedby="collectionDialogMessage" class="gallery-action-dialog">
   <section class="dialog-body">
     <button type="button" class="close" id="collectionDialogX" aria-label="Close dialog" title="Cancel">×</button>
     <h2 id="collectionDialogTitle" style="font-size:19px;margin:0 0 14px">Manage collection</h2>
@@ -4539,6 +4544,7 @@ function galleryCollectionDialog({title,message='',input=false,value='',action='
     field.hidden=!input;field.value=value;field.maxLength=maxLength;field.readOnly=readOnly;field.setAttribute('aria-label',input?inputLabel:'');
     const cancelButton=el('collectionDialogCancel');cancelButton.style.display=notice?'none':'';cancelButton.textContent=alternate||'Cancel';
     const extraButton=el('collectionDialogExtra');extraButton.hidden=!extraAction;extraButton.textContent=extraAction;
+    dialog.classList.toggle('has-extra-action',!!extraAction);
     accept.textContent=action;
     // Queue prompt order: Replace, Play once, Append. Keep the usual
     // Cancel/Confirm order and primary styling for all other dialogs.

@@ -51,8 +51,13 @@ try{
   const append=page.locator('#collectionDialogExtra');
   await append.waitFor({state:'visible'});
   assert.equal(await append.textContent(),'Append to queue');
-  const box=await append.boundingBox(),replace=await page.locator('#collectionDialogAccept').boundingBox(),once=await page.locator('#collectionDialogCancel').boundingBox();
-  assert.ok(replace.x<once.x&&once.x<box.x);
+  for(const viewport of [{width:1280,height:720},{width:375,height:720}]){
+    await page.setViewportSize(viewport);
+    const box=await append.boundingBox(),replace=await page.locator('#collectionDialogAccept').boundingBox(),once=await page.locator('#collectionDialogCancel').boundingBox();
+    assert.ok(replace.x<once.x&&once.x<box.x&&Math.abs(replace.y-box.y)<2,JSON.stringify({viewport,replace,once,box}));
+    assert.ok(box.x+box.width<=viewport.width);
+  }
+  await page.setViewportSize({width:1280,height:720});
   for(const theme of ['light','dark']){
     await page.evaluate(t=>applyTheme(t),theme);
     assert.equal(await append.evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(40, 98, 168)');
