@@ -15,7 +15,7 @@ SCREENSHOTS = ['classic-dark.png', 'detailed-dark.png', 'classic-light.png', 'mo
 def build(version, demo):
     if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-.][a-zA-Z0-9.-]+)?', version):
         raise ValueError('Expected a version such as v1.0.0-rc.1')
-    app = {name: ROOT/name for name in ['__music/index.html', '__music/wma-decoder.js', '__music/WMA-DECODER.md', 'scripts/build_wma_decoder.mjs', 'README.md', 'LICENSE', 'docs/REFERENCE.md', 'docs/media/storage.svg']}
+    app = {name: ROOT/name for name in ['__music/index.html', '__music/decoders/wma-decoder.js', '__music/decoders/WMA-DECODER.md', 'scripts/build_wma_decoder.mjs', 'README.md', 'LICENSE', 'docs/REFERENCE.md', 'docs/media/storage.svg']}
     # Only the current screenshot script's exact filenames are eligible.
     for name in SCREENSHOTS:
         path = ROOT/'docs'/'screenshots'/name

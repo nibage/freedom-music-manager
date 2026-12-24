@@ -1,6 +1,6 @@
 // Bundle the pinned single-thread FFmpeg core for offline file:// playback.
 // The generated companion is a classic script (no fetch, CDN or local server).
-import {readFile, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 const root=new URL('../',import.meta.url);
 const pkg=new URL('node_modules/@ffmpeg/core/',root);
 const version=JSON.parse(await readFile(new URL('package.json',pkg),'utf8')).version;
@@ -28,5 +28,7 @@ const output='/* Generated from @ffmpeg/core@0.12.10 (GPL-2.0-or-later). See WMA
   'const base64='+JSON.stringify(wasm.toString('base64'))+';\n'+
   'let binary;return {createWorker(){if(!binary){const raw=atob(base64),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);binary=new Blob([bytes],{type:"application/wasm"})}return {worker:new Worker(url),wasm:binary}}};\n'+
   '})();\n';
-await writeFile(new URL('__music/wma-decoder.js',root),output);
+const decoderDir=new URL('__music/decoders/',root);
+await mkdir(decoderDir,{recursive:true});
+await writeFile(new URL('wma-decoder.js',decoderDir),output);
 console.log('Built offline WMA decoder:',Math.round(Buffer.byteLength(output)/1024/1024),'MiB');

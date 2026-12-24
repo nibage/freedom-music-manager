@@ -71,7 +71,9 @@ Music/
 │       └── cover.png
 └── __music/
     ├── index.html
-    └── wma-decoder.js       # optional WMA playback companion
+    └── decoders/             # optional playback extensions
+        ├── wma-decoder.js
+        └── WMA-DECODER.md
 ```
 
 Open `Music/__music/index.html` in **Google Chrome or Microsoft Edge**. Choose **Open library** and select `Music`, not `__music`. Grant read/write permission. The initial scan creates local metadata in `__music/data/`; subsequent visits can reuse the saved index and cached metadata.
@@ -80,7 +82,7 @@ Open `Music/__music/index.html` in **Google Chrome or Microsoft Edge**. Choose *
 
 Each remembered library has its own saved view: folder, search, format, collections/tags, Favorites/Trash, OFF/OR/AND, folder lock, metadata filters, sort and sidebar search/mode. Scroll position, transient track selection and live playback are not restored.
 
-**Updating:** back up `__music/data/` and replace `__music/index.html` and copy `__music/wma-decoder.js` and `__music/WMA-DECODER.md` from the ZIP into the same folder. Keep your audio and metadata. No runtime Node.js, Python or FFmpeg installation is required to use the HTML app.
+**Updating:** back up `__music/data/` and replace `__music/index.html` and, for optional WMA playback, copy the `__music/decoders/` folder from the ZIP. A standalone `index.html` still works normally for native formats without any decoder files. Keep your audio and metadata. No runtime Node.js, Python or FFmpeg installation is required to use the HTML app.
 
 **Browser support:** desktop Chromium browsers with the File System Access API are recommended; Firefox does not provide the required persistent writable-folder access. Codec support depends on the browser and operating system.
 
@@ -130,7 +132,7 @@ Click a track title to select it without interrupting existing playback. Click t
 | Play next | Insert selected playable tracks after the current track. |
 | Back / Escape | Dismiss selection and return to the actual playing track. |
 
-The Append to queue / Replace queue / Play once dialog appears when a different nonempty queue exists. Close it or press Escape to cancel. Appending keeps repeat and clears the selection; like other manual queue edits, it switches shuffle off without reordering existing entries. If a Play once sequence is already active, appending updates the original queue without changing the finite sequence. Once that sequence finishes, playback stops; Play once preserves the original queue. Missing files and Trash are not playable.
+The Replace queue / Play once / Append to queue dialog appears when a different nonempty queue exists. Close it or press Escape to cancel. Appending keeps repeat and clears the selection; like other manual queue edits, it switches shuffle off without reordering existing entries. If a Play once sequence is already active, appending updates the original queue without changing the finite sequence. Once that sequence finishes, playback stops; Play once preserves the original queue. Missing files and Trash are not playable.
 
 The transport supports previous/next, play/pause, stop, shuffle, repeat off/one/all, seeking, mute and volume. Explicit queue edits are deduplicated.
 
@@ -183,14 +185,16 @@ Collections preserve membership order; newly added tracks append. Tags do not st
 
 ## Formats and metadata
 
-MP3, FLAC, WAV, Ogg Vorbis/Opus and M4A/ALAC containers have built-in metadata readers. AAC, AIFF/AIF, WMA and raw ALAC extensions are indexed but tag parsing is not implemented for every variant. Filename recognition does not guarantee playback: most formats use native browser decoding. Unprotected WMA files can also be decoded locally to temporary WAV audio in a WebAssembly worker using the optional `wma-decoder.js` companion included in the application/demo ZIPs. No files are uploaded or rewritten. Initial decoding may take a few seconds and use additional memory; DRM-protected, damaged or unusual files may still fail. WMA tag parsing is unchanged. For a Git clone, build the companion once using the Development commands below. Unusual tags, damaged files and CBR MP3 without duration headers may have incomplete metadata.
+MP3, FLAC, WAV, Ogg Vorbis/Opus and M4A/ALAC containers have built-in metadata readers. AAC, AIFF/AIF, WMA and raw ALAC extensions are indexed but tag parsing is not implemented for every variant. Filename recognition does not guarantee playback: most formats use native browser decoding. Unprotected WMA files can also be decoded locally to temporary WAV audio in a WebAssembly worker using the optional `__music/decoders/wma-decoder.js` companion included in the application/demo ZIPs. Without the companion, native formats still work; WMA tracks remain indexed and the player reports the missing decoder, skipping unavailable WMA entries to the next compatible track in a mixed queue without removing anything from the queue. No files are uploaded or rewritten. Initial decoding may take a few seconds and use additional memory; DRM-protected, damaged or unusual files may still fail. WMA tag parsing is unchanged. For a Git clone, build the companion once using the Development commands below. Unusual tags, damaged files and CBR MP3 without duration headers may have incomplete metadata.
 
 ## Files and portable storage
 
 ```text
 __music/
 ├── index.html
-├── wma-decoder.js             # optional generated companion
+├── decoders/                  # optional playback extensions
+│   ├── wma-decoder.js
+│   └── WMA-DECODER.md
 └── data/
     ├── files.txt              # relative-path inventory
     ├── collections/          # ordered paths, one file per collection

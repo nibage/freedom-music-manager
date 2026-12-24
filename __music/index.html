@@ -424,6 +424,9 @@ html[data-theme="dark"] #openFolder2:hover {
   border-color:#ffb73d;
   color:#1b1e24;
 }
+/* The queue's non-destructive Append action is blue in both themes. */
+#collectionDialogExtra.btn.primary {background:#2862a8;border-color:#2862a8;color:#fff}
+#collectionDialogExtra.btn.primary:hover {background:#3477c8;border-color:#3477c8;color:#fff}
 html[data-theme="dark"] aside,
 html[data-theme="dark"] .aside-bottom-toolbar {background:#171a20}
 html[data-theme="dark"] .nav-btn:hover:not(.active),
@@ -1429,9 +1432,9 @@ dialog:modal .collection-scroll,dialog:modal .dialog-body,dialog:modal .move-lis
     <p id="collectionDialogMessage" class="help" style="margin:0 0 14px;white-space:pre-line;overflow-wrap:anywhere"></p>
     <input id="collectionDialogInput" type="text" maxlength="80" autocomplete="off" placeholder="Name" hidden aria-label="Collection name">
     <div class="dialog-actions" style="margin-top:20px">
-      <button type="button" class="btn" id="collectionDialogExtra" hidden>Append to queue</button>
       <button type="button" class="btn" id="collectionDialogCancel">Cancel</button>
       <button type="button" class="btn primary" id="collectionDialogAccept">Confirm</button>
+      <button type="button" class="btn primary" id="collectionDialogExtra" hidden>Append to queue</button>
     </div>
   </section>
 </dialog>
@@ -2595,8 +2598,8 @@ function loadWmaBundle(){
   if(globalThis.musicWmaDecoderBundle)return Promise.resolve(globalThis.musicWmaDecoderBundle);
   if(!wmaBundlePromise)wmaBundlePromise=new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    const fail=()=>{script.remove();reject(Error('WMA decoder is missing. Install wma-decoder.js beside index.html from the application ZIP.'))};
-    script.src=new URL('wma-decoder.js',document.baseURI).href;
+    const fail=()=>{script.remove();const error=Error('WMA decoder is unavailable. Install __music/decoders/wma-decoder.js from the application ZIP.');error.name='WmaDecoderUnavailableError';reject(error)};
+    script.src=new URL('decoders/wma-decoder.js',document.baseURI).href;
     script.onload=()=>{if(!globalThis.musicWmaDecoderBundle){fail();return}script.remove();resolve(globalThis.musicWmaDecoderBundle)};
     script.onerror=fail;document.head.append(script);
   }).catch(error=>{wmaBundlePromise=null;throw error});
@@ -2649,7 +2652,7 @@ function dismissTrackPreview(){
   if(!playerPreviewPath)return;
   playerPreviewPath=null;updatePlayerTrack();
 }
-async function startTrack(path,newQueue=true,keepPreview=false){
+async function startTrack(path,newQueue=true,keepPreview=false,direction=1){
   if(!playerEligible(path)||deletingMedia||librarySwitching)return;
   if(newQueue){playerSelectionKey=null;playerOncePaths=null;historyPlaybackSelection=null;}
   if(!keepPreview||playerPreviewPath===path)playerPreviewPath=null;
@@ -2683,7 +2686,22 @@ async function startTrack(path,newQueue=true,keepPreview=false){
     playerAudio.src=playerURL;playerAudio.load();playerLoading=false;
     void loadTrackMetadata(item,file);
     if(playerWantsPlay)await resumePlayer();
-  }catch(e){if(req===playerRequest){playerLoading=false;playerWantsPlay=false;toast('Could not open track: '+e.message)}}
+  }catch(e){
+    if(req===playerRequest){
+      const canSkip=e.name==='WmaDecoderUnavailableError'&&playerWantsPlay;
+      playerLoading=false;playerWantsPlay=false;
+      toast('Could not open track: '+e.message);
+      // A missing optional decoder must not interrupt playback of the other
+      // formats in a mixed queue. Exclude every WMA for this scan (even on
+      // repeat-all), but never remove these paths from the original queue.
+      if(canSkip){
+        const next=nextQueueTrack(playerOncePaths||playerQueue,path,direction,
+          p=>playerEligible(p)&&audioFormat(p)!=='wma',playerOncePaths?'off':playerRepeat);
+        if(next){void startTrack(next,false,keepPreview,direction);return}
+        if(playerOncePaths)stopMusic(false);
+      }
+    }
+  }
   if(req===playerRequest)updatePlayerControls();
 }
 function selectedPlaybackPaths(){
@@ -2763,7 +2781,7 @@ function stepMusic(step){
   if(!playerPath)return;
   if(step<0&&playerAudio.currentTime>=3){playerAudio.currentTime=0;updatePlayerTime();return}
   const next=nextPlayerPath(step);
-  if(next===playerPath&&playerURL&&!playerLoading){playerAudio.currentTime=0;void resumePlayer()}else if(next)void startTrack(next,false);
+  if(next===playerPath&&playerURL&&!playerLoading){playerAudio.currentTime=0;void resumePlayer()}else if(next)void startTrack(next,false,false,step);
 }
 function reconcileMusicPlayer(){
   if(playerPath&&!playerEligible(playerPath)){stopMusic(false);playerPath=null;queueChanged();updatePlayerTrack();return}
@@ -4522,14 +4540,19 @@ function galleryCollectionDialog({title,message='',input=false,value='',action='
     const cancelButton=el('collectionDialogCancel');cancelButton.style.display=notice?'none':'';cancelButton.textContent=alternate||'Cancel';
     const extraButton=el('collectionDialogExtra');extraButton.hidden=!extraAction;extraButton.textContent=extraAction;
     accept.textContent=action;
-    accept.className=danger?'btn danger':'btn primary';
+    // Queue prompt order: Replace, Play once, Append. Keep the usual
+    // Cancel/Confirm order and primary styling for all other dialogs.
+    if(extraAction)cancelButton.before(accept);else accept.before(cancelButton);
+    accept.className=danger?'btn danger':extraAction?'btn':'btn primary';
     let settled=false;
     const finish=answer=>{if(settled)return;settled=true;cleanup();if(dialog.open)dialog.close();resolve(answer)};
     const yes=()=>finish(input?field.value:true),no=()=>finish(input?null:false);
     const cancel=e=>{e.preventDefault();no()};
     const backdrop=e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)no()};
     const key=e=>{if(e.key==='Enter'&&input){e.preventDefault();yes()}};
-    const closed=()=>finish(input?null:false);
+    // close events are queued by the browser. Ignore a delayed event from
+    // the previous use of this shared dialog after it has already reopened.
+    const closed=()=>{if(!dialog.open)finish(input?null:false)};
     const cleanup=()=>{dialog.removeEventListener('cancel',cancel);dialog.removeEventListener('click',backdrop);dialog.removeEventListener('close',closed);field.removeEventListener('keydown',key)};
     dialog.addEventListener('cancel',cancel);dialog.addEventListener('click',backdrop);dialog.addEventListener('close',closed);field.addEventListener('keydown',key);
     el('collectionDialogX').onclick=no;el('collectionDialogCancel').onclick=alternate?()=>finish('alternate'):no;extraButton.onclick=extraAction?()=>finish('extra'):null;accept.onclick=yes;

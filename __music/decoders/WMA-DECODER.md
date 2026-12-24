@@ -13,4 +13,4 @@ npm install --no-save --no-package-lock @ffmpeg/core@0.12.10
 node scripts/build_wma_decoder.mjs
 ```
 
-The resulting companion is approximately 41 MiB uncompressed; keep it next to `index.html`. No Node.js, FFmpeg or network access is needed at playback time. DRM-encrypted or damaged media may not decode. Very large files may exceed available browser memory. The app does not extract embedded WMA tags.
+The resulting companion is approximately 41 MiB uncompressed; keep it in `__music/decoders/` alongside this note. This folder can be omitted entirely when WMA decoding is not needed. The HTML continues to play natively supported formats; when the decoder is unavailable, the player reports the missing companion and skips WMA entries when a compatible track follows in the queue. No Node.js, FFmpeg or network access is needed at playback time. DRM-encrypted or damaged media may not decode. Very large files may exceed available browser memory. The app does not extract embedded WMA tags.
