@@ -8,7 +8,7 @@ __music/*
 !__music/index.html
 !__music/decoders/
 __music/decoders/*
-!__music/decoders/WMA-DECODER.md
+!__music/decoders/AUDIO-DECODER.md
 !docs/
 !docs/REFERENCE.md
 !docs/screenshots/
